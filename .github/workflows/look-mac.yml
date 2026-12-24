@@ -27,34 +27,41 @@ jobs:
           def osa(text, s=40): return sh("osascript", "-e", text, s=s)
           def words(process):
               return osa(f'tell application "System Events" to tell process "{process}" to get value of static texts of window 1 & name of buttons of window 1')
+          import ctypes
+          G = ctypes.CDLL("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
+          class P(ctypes.Structure): _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double)]
+          G.CGEventCreateMouseEvent.restype = ctypes.c_void_p; G.CGEventCreateMouseEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint32, P, ctypes.c_uint32]; G.CGEventPost.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
+          def mouse(kind, x, y): G.CGEventPost(0, G.CGEventCreateMouseEvent(None, kind, P(x, y), 0)); time.sleep(.03)
+          def click(x, y): mouse(5, x, y); time.sleep(.3); mouse(1, x, y); mouse(2, x, y)
+          def drag(x, y, x2, y2):
+              mouse(5, x, y); time.sleep(.5); mouse(1, x, y); time.sleep(.6)
+              for i in range(41): mouse(6, x + (x2 - x) * i / 40, y + (y2 - y) * i / 40)
+              time.sleep(1.2); mouse(2, x2, y2)
+          procs = lambda: osa('tell application "System Events" to get name of every process whose (count of windows) > 0')
           say(sh("sw_vers"), "|", sh("spctl", "--status")); say("on:", sh("sudo", "spctl", "--global-enable"), sh("spctl", "--status"))
-          say("password:", sh("sudo", "sysadminctl", "-resetPasswordFor", os.environ["USER"], "-newPassword", "look-1234"))
+          say("user:", sh("sudo", "sysadminctl", "-addUser", "look", "-password", "look-1234", "-admin")[-200:])
           dmg = glob.glob("dist/*.dmg")[0]; sh("xattr", "-w", "com.apple.quarantine", f"0083;{int(time.time()):x};Safari;{uuid.uuid4()}", dmg)
-          sh("open", dmg); time.sleep(9); shot("disk"); disk = glob.glob("/Volumes/Options Scanner*")[0]; say("disk:", disk, os.listdir(disk))
-          say("copy:", osa(f'tell application "Finder" to duplicate (POSIX file "{disk}/Options Scanner.app" as alias) to (path to applications folder from system domain)', 90))
-          app = "/Applications/Options Scanner.app"; say("mark:", sh("xattr", "-p", "com.apple.quarantine", app)); say(sh("spctl", "-a", "-vvv", "-t", "exec", app)); say(sh("codesign", "--verify", "--strict", "--deep", "-v", app))
-          sh("open", app); time.sleep(8); shot("first-try"); say("windows:", osa('tell application "System Events" to get name of every process whose visible is true')); say("words:", words("CoreServicesUIAgent"))
-          say("Done:", osa('tell application "System Events" to tell process "CoreServicesUIAgent" to click button "Done" of window 1')); time.sleep(2); shot("after-done")
-          sh("open", "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"); time.sleep(8); shot("settings")
-          find = '''tell application "System Events" to tell process "System Settings"
-            set hits to {}
-            repeat with e in (entire contents of window 1)
-              try
-                if class of e is button and (name of e contains "Anyway" or description of e contains "Anyway") then set end of hits to contents of e
-              end try
-            end repeat
-            if (count of hits) = 0 then return "no such button"
-            %s
-          end tell'''
-          say("button:", osa(find % 'return (count of hits) & (name of item 1 of hits)', 120)); say("click:", osa(find % 'click item 1 of hits', 120)); time.sleep(4); shot("asked-again")
-          say("windows:", osa('tell application "System Events" to get name of every process whose visible is true'))
-          for p in ("CoreServicesUIAgent", "SecurityAgent", "System Settings"): say(p, words(p))
-          for b in ("Open Anyway", "Open"):
-              r = osa(f'tell application "System Events" to tell process "CoreServicesUIAgent" to click button "{b}" of window 1'); say(b, r)
-              if "error" not in r: break
-          time.sleep(4); shot("password"); say("SecurityAgent:", words("SecurityAgent")); say("type:", osa('tell application "System Events" to keystroke "look-1234"')); time.sleep(1); shot("typed"); osa('tell application "System Events" to key code 36'); time.sleep(12); shot("open")
-          say("running:", sh("pgrep", "-fl", "Options Scanner")); say(words("Options Scanner")); say(sh("ls", os.path.expanduser("~/Library/Application Support/Options Scanner")))
-          osa('tell application "Options Scanner" to quit'); time.sleep(4); sh("open", app); time.sleep(8); shot("second-start"); say("running again:", sh("pgrep", "-fl", "Options Scanner"))
+          sh("open", dmg); time.sleep(9); app = "/Applications/Options Scanner.app"
+          drag(410, 627, 708, 627)
+          for i in range(60):
+              if os.path.exists(app) and i > 12: break
+              time.sleep(1)
+          shot("dragged"); say("there:", os.path.exists(app), "mark:", sh("xattr", "-p", "com.apple.quarantine", app))
+          subprocess.Popen(["open", app]); time.sleep(25); shot("first-try"); say("words:", words("CoreServicesUIAgent")); say("Done:", osa('tell application "System Events" to tell process "CoreServicesUIAgent" to click button "Done" of window 1')); time.sleep(2)
+          sh("open", "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"); time.sleep(9); shot("settings"); click(1237, 665); time.sleep(5); shot("asked-again"); say("windows:", procs()); say("words:", words("CoreServicesUIAgent"))
+          say("Open Anyway:", osa('tell application "System Events" to tell process "CoreServicesUIAgent" to click button "Open Anyway" of window 1')); time.sleep(5); shot("password"); say("windows:", procs())
+          for p in ("SecurityAgent", "coreautha", "LocalAuthenticationRemoteService", "CoreServicesUIAgent"): say(p, osa(f'tell application "System Events" to tell process "{p}" to get entire contents of window 1')[:900])
+          say("type:", osa("""tell application "System Events" to tell process "SecurityAgent"
+            set value of text field 1 of window 1 to "look"
+            set value of text field 2 of window 1 to "look-1234"
+          end tell""")); time.sleep(1); shot("typed"); osa('tell application "System Events" to key code 36'); time.sleep(15); shot("open")
+          say("running:", sh("pgrep", "-fl", "Options Scanner")); say("mark:", sh("xattr", "-p", "com.apple.quarantine", app)); say("app windows:", words("Options Scanner")); say(sh("ls", os.path.expanduser("~/Library/Application Support/Options Scanner")))
+          import json, urllib.request
+          try:
+              port = json.load(open(os.path.expanduser("~/Library/Application Support/Options Scanner/app.lock")))["port"]
+              print(urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/api/update", headers={"X-Setup-Scanner": "1"}), timeout=9).read().decode()[:600], flush=True)
+          except Exception as e: say("no answer:", repr(e))
+          osa('tell application "Options Scanner" to quit'); time.sleep(5); say("after quitting:", sh("pgrep", "-fl", "Options Scanner")); subprocess.Popen(["open", app]); time.sleep(12); shot("second-start"); say("running again:", sh("pgrep", "-fl", "Options Scanner"))
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: {name: pictures, path: pictures, retention-days: 1}
