@@ -110,6 +110,9 @@ jobs:
               while time.time() < end and not any("ready" in t for t in text(w[0])): time.sleep(.5)
               shot("03-installed"); say("texts:", text(w[0])); press(w[0], "Finish"); ok("the installer ends", p.wait(30) == 0, p.returncode)
               a = find("Options Scanner", "WindowsForms", 60); ok("the app opens in its window", a, wins()); ok("its page is drawn", works()); shot("04-first-page"); r = wintypes.RECT(); u.GetWindowRect(a[0], ctypes.byref(r)); say("window at", r.left, r.top, r.right, r.bottom, "screen", u.GetSystemMetrics(0), u.GetSystemMetrics(1)); pid = a[3]
+              # ---- closed and opened again, now with my remote control
+              h = k.OpenProcess(0x101000, False, pid); t = time.time(); u.PostMessageW(a[0], 0x0010, 0, 0); r = k.WaitForSingleObject(h, 15000); c = wintypes.DWORD(); k.GetExitCodeProcess(h, ctypes.byref(c)); ok("it closes without a question", r == 0 and c.value == 0, (r, c.value, wins())); say(f"in {time.time() - t:.1f} s")
+              t = time.time(); subprocess.Popen([EXE]); a = find("Options Scanner", "WindowsForms", 60); say(f"window after {time.time() - t:.1f} s"); ok("it opens again", works()); say(f"page after {time.time() - t:.1f} s"); pid = a[3]
               # ---- the page
               ok("the first page is there", until("document.body.innerText.includes('I understand. Start')")); click("I understand. Start"); time.sleep(1.5); shot("05-guide"); js("location.hash = '#/'"); time.sleep(1); shot("06-dashboard")
               ask("/api/scans", "POST", {"source": "delayed"}); t = time.time(); s = None
