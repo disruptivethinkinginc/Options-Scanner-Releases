@@ -1,0 +1,40 @@
+# At times GitHub has no Mac to spare, and gives a build up after 15 minutes in the queue. This starts it again until a machine is free.
+# A build that really failed is left alone.
+name: Try again
+
+on:
+  workflow_run:
+    workflows: [Build and publish]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+concurrency:
+  group: again-${{ github.event.workflow_run.id }}
+
+jobs:
+  again:
+    if: github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Wait for a machine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+        run: |
+          while true; do
+            while [ "$(gh api "$RUN" --jq .status)" != completed ]; do sleep 60; done
+            [ "$(gh api "$RUN" --jq .conclusion)" = success ] && { echo "It went through."; exit 0; }
+            waiting=0
+            for job in $(gh api "$RUN/jobs?per_page=50" --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id'); do
+              if gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" --jq '.[].message' | grep -q "not acquired by Runner"; then waiting=1; else echo "A real failure, or a newer version took over."; exit 0; fi
+            done
+            [ "$waiting" = 1 ] || { echo "Nothing to start again."; exit 0; }
+            echo "$(date -u +%H:%M) No machine was free. Starting the build again."
+            sleep 300
+            gh api -X POST "$RUN/rerun-failed-jobs" > /dev/null
+            sleep 60
+          done
