@@ -1,0 +1,11 @@
+name: Which Mac is free (temporary)
+on: workflow_dispatch
+permissions: {}
+jobs:
+  probe:
+    strategy: {fail-fast: false, matrix: {mac: [macos-14, macos-26]}}
+    name: ${{ matrix.mac }}
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 3
+    steps:
+      - run: sw_vers; uname -m
