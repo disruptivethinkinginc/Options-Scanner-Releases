@@ -52,7 +52,17 @@ jobs:
           def key(*vk):
               for x in vk: u.keybd_event(x, 0, 0, 0); time.sleep(.03)
               for x in reversed(vk): u.keybd_event(x, 0, 2, 0); time.sleep(.03)
-          def front(h): key(0x12); u.SetForegroundWindow(h); time.sleep(.3)          # Alt first, or Windows refuses
+          def front(h):
+              if u.GetForegroundWindow() != h:
+                  me, there = k.GetCurrentThreadId(), u.GetWindowThreadProcessId(u.GetForegroundWindow(), None); u.AttachThreadInput(me, there, True); u.SetForegroundWindow(h); u.AttachThreadInput(me, there, False); time.sleep(.4)
+          def press(h, *labels):
+              hit = []
+              @ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+              def f(c, _):
+                  b = ctypes.create_unicode_buffer(200); u.GetWindowTextW(c, b, 200)
+                  if b.value.replace("&", "") in labels and u.IsWindowVisible(c): hit.append(c)
+                  return True
+              u.EnumChildWindows(h, f, 0); hit and u.PostMessageW(hit[0], 0x00F5, 0, 0); return bool(hit)
           def text(h):
               out = []
               @ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
@@ -95,10 +105,10 @@ jobs:
                   time.sleep(.2)
           try:
               # ---- installing
-              p = subprocess.Popen([sys.argv[1]]); w = find("Setup", s=40); ok("the installer opens", w, wins()); front(w[0]); shot("01-installer"); say("texts:", text(w[0])); front(w[0]); key(0x0D); time.sleep(1.5); shot("02-installing")
+              p = subprocess.Popen([sys.argv[1]]); w = find("Setup", s=40); ok("the installer opens", w, wins()); front(w[0]); shot("01-installer"); say("texts:", text(w[0])); ok("Install", press(w[0], "Install", "Next")); time.sleep(1.5); shot("02-installing")
               end = time.time() + 120
               while time.time() < end and not any("ready" in t for t in text(w[0])): time.sleep(.5)
-              shot("03-installed"); say("texts:", text(w[0])); front(w[0]); key(0x0D); ok("the installer ends", p.wait(30) == 0, p.returncode)
+              shot("03-installed"); say("texts:", text(w[0])); press(w[0], "Finish"); ok("the installer ends", p.wait(30) == 0, p.returncode)
               a = find("Options Scanner", "WindowsForms", 60); ok("the app opens in its window", a, wins()); ok("its page is drawn", works()); shot("04-first-page"); r = wintypes.RECT(); u.GetWindowRect(a[0], ctypes.byref(r)); say("window at", r.left, r.top, r.right, r.bottom, "screen", u.GetSystemMetrics(0), u.GetSystemMetrics(1)); pid = a[3]
               # ---- the page
               ok("the first page is there", until("document.body.innerText.includes('I understand. Start')")); click("I understand. Start"); time.sleep(1.5); shot("05-guide"); js("location.hash = '#/'"); time.sleep(1); shot("06-dashboard")
@@ -112,22 +122,22 @@ jobs:
               # ---- a second start brings the first window back
               u.ShowWindow(a[0], 6); time.sleep(1); t = time.time(); q = subprocess.Popen([EXE]); code = q.wait(30); time.sleep(1); ok("a second start ends by itself and shows the first window", code == 0 and not u.IsIconic(a[0]) and u.GetForegroundWindow() == a[0], (code, u.IsIconic(a[0]), u.GetForegroundWindow(), a[0])); say(f"after {time.time() - t:.1f} s")
               # ---- the system's dialogs
-              click("Create report"); until("document.querySelector('.report-box')?.value"); click("Save"); d = dialog(); ok("the save dialog opens", d, wins()); shot("09-save"); name = os.path.join(os.path.expanduser("~"), "Downloads"); d and (front(d[0]), key(0x0D)); time.sleep(2)
+              click("Create report"); until("document.querySelector('.report-box')?.value"); click("Save"); d = dialog(); ok("the save dialog opens", d, wins()); shot("09-save"); name = os.path.join(os.path.expanduser("~"), "Downloads"); d and press(d[0], "Save"); time.sleep(2)
               got = [x for x in os.listdir(name) if x.startswith("options-scanner-report")] if os.path.isdir(name) else []; ok("the report is saved in Downloads", got, wins()); shot("10-saved"); js("document.querySelector('.modal .actions button:last-child')?.click()"); time.sleep(.5); key(0x1B)
-              click("Choose the folder"); time.sleep(.8); shot("11-question"); js("[...document.querySelectorAll('.modal .actions button')].pop()?.click()"); d = dialog(); ok("the folder dialog opens", d, wins()); shot("12-folder"); d and (front(d[0]), key(0x1B)); time.sleep(1); js("document.querySelector('.modal .actions button')?.click()")
+              click("Choose the folder"); time.sleep(.8); shot("11-question"); js("[...document.querySelectorAll('.modal .actions button')].pop()?.click()"); d = dialog(); ok("the folder dialog opens", d, wins()); shot("12-folder"); d and press(d[0], "Cancel"); time.sleep(1); js("document.querySelector('.modal .actions button')?.click()")
               # ---- mouse and keyboard
               js("location.hash = '#/watchlist'"); time.sleep(1.2); js("document.querySelector('main input')?.focus()"); front(a[0]); b = json.loads(js("JSON.stringify((r => [r.x + r.width / 2, r.y + r.height / 2, devicePixelRatio, innerWidth])(document.querySelector('main input').getBoundingClientRect()))"))
               pt = wintypes.POINT(0, 0); u.ClientToScreen(a[0], ctypes.byref(pt)); x, y = int(pt.x + b[0] * b[2]), int(pt.y + b[1] * b[2]); u.SetCursorPos(x, y); u.mouse_event(8, 0, 0, 0, 0); u.mouse_event(16, 0, 0, 0, 0); time.sleep(1.2); shot("13-right-click"); key(0x1B)
               z = js("devicePixelRatio"); front(a[0]); key(0x11, 0xBB); time.sleep(.8); ok("Ctrl and plus makes it larger", js("devicePixelRatio") > z, (z, js("devicePixelRatio"))); key(0x11, 0x30); time.sleep(.5)
               # ---- closing
-              ask("/api/schedules", "POST", {"name": "late", "days": [0, 1, 2, 3, 4, 5, 6], "time": "23:58", "source": "delayed", "enabled": True}); u.PostMessageW(a[0], 0x0010, 0, 0); d = dialog(); ok("closing asks because of the schedule", d, wins()); shot("14-closing"); d and say("texts:", text(d[0])); d and (front(d[0]), key(0x1B)); time.sleep(1); ok("Escape keeps the app open", ask("/api/state"))
+              ask("/api/schedules", "POST", {"name": "late", "days": [0, 1, 2, 3, 4, 5, 6], "time": "23:58", "source": "delayed", "enabled": True}); u.PostMessageW(a[0], 0x0010, 0, 0); d = dialog(); ok("closing asks because of the schedule", d, wins()); shot("14-closing"); d and say("texts:", text(d[0])); d and press(d[0], "Cancel", "No"); time.sleep(1); ok("Cancel keeps the app open", ask("/api/state"))
               for x in ask("/api/schedules"): ask(f"/api/schedules/{x['id']}", "DELETE") if isinstance(x, dict) else None
               h = k.OpenProcess(0x101000, False, pid); u.MoveWindow(a[0], 60, 40, 900, 640, True); time.sleep(.5); u.PostMessageW(a[0], 0x0010, 0, 0); r = k.WaitForSingleObject(h, 15000); c = wintypes.DWORD(); k.GetExitCodeProcess(h, ctypes.byref(c)); ok("without a schedule it closes at once", r == 0 and c.value == 0, (r, c.value, wins())); shot("15-closed")
               left = subprocess.run(["tasklist"], capture_output=True, text=True).stdout; ok("nothing of it keeps running", "Options Scanner" not in left)
               _ws = None; t = time.time(); subprocess.Popen([EXE]); a = find("Options Scanner", "WindowsForms", 60); say(f"window after {time.time() - t:.1f} s"); ok("it opens again", works()); say(f"page after {time.time() - t:.1f} s"); r = wintypes.RECT(); u.GetWindowRect(a[0], ctypes.byref(r)); ok("where it was", (r.left, r.top, r.right - r.left, r.bottom - r.top) == (60, 40, 900, 640), (r.left, r.top, r.right - r.left, r.bottom - r.top)); shot("16-again")
               # ---- removing it, while it is open first
-              p = subprocess.Popen([APP + r"\unins000.exe"]); time.sleep(3); shot("17-remove-open"); say("windows:", wins()); d = dialog(); d and say("texts:", text(d[0])); u.PostMessageW(a[0], 0x0010, 0, 0); time.sleep(3); d = dialog(); d and (front(d[0]), key(0x0D)); time.sleep(2); shot("18-remove"); d = dialog(); d and say("texts:", text(d[0]))
-              d and (front(d[0]), key(0x12, 0x59)); time.sleep(5); shot("19-remove-data"); d = dialog(); d and say("texts:", text(d[0])); d and (front(d[0]), key(0x0D)); time.sleep(3); shot("20-removed"); d = dialog(); d and say("texts:", text(d[0])); d and (front(d[0]), key(0x0D)); time.sleep(3)
+              p = subprocess.Popen([APP + r"\unins000.exe"]); time.sleep(3); shot("17-remove-open"); say("windows:", wins()); d = dialog(); d and say("texts:", text(d[0])); u.PostMessageW(a[0], 0x0010, 0, 0); time.sleep(3); d = dialog(); d and press(d[0], "OK"); time.sleep(2); shot("18-remove"); d = dialog(); d and say("texts:", text(d[0]))
+              d and press(d[0], "Yes"); time.sleep(5); shot("19-remove-data"); d = dialog(); d and say("texts:", text(d[0])); d and press(d[0], "No"); time.sleep(3); shot("20-removed"); d = dialog(); d and say("texts:", text(d[0])); d and press(d[0], "OK"); time.sleep(3)
               ok("the program is gone, the data is not", not os.path.exists(EXE) and os.path.exists(DATA + r"\app.db"), (os.path.exists(EXE), os.path.exists(DATA)))
           except BaseException as e:
               import traceback; traceback.print_exc(); shot("99-error"); say(wins())
