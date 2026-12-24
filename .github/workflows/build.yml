@@ -12,11 +12,15 @@ on:
         description: Commit to build and test. Nothing is published.
         required: true
         type: string
+      only:
+        description: One system only, or empty for all
+        type: choice
+        options: ["", mac-arm64, mac-x64, windows-x64]
 
 permissions: {}
 
 concurrency:
-  group: build
+  group: build-${{ inputs.only || 'all' }}
   cancel-in-progress: true
 
 defaults:
@@ -36,12 +40,18 @@ jobs:
     outputs:
       commit: ${{ steps.plan.outputs.commit }}
       version: ${{ steps.plan.outputs.version }}
+      machines: ${{ steps.plan.outputs.machines }}
     steps:
       - name: What to build
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
           COMMIT: ${{ inputs.commit }}
+          ONLY: ${{ inputs.only }}
+          MACHINES: |
+            [{"name": "Mac with Apple chip", "runs": "macos-15", "system": "mac-arm64", "platform": "aarch64-apple-darwin"},
+             {"name": "Mac with Intel processor", "runs": "macos-15-intel", "system": "mac-x64", "platform": "x86_64-apple-darwin"},
+             {"name": "Windows", "runs": "windows-2025", "system": "windows-x64", "platform": "x86_64-pc-windows-msvc"}]
         run: |
           if [ -z "$COMMIT" ]; then
             plan=$(gh api "repos/$GITHUB_REPOSITORY/contents/build.json?ref=$GITHUB_SHA" -H "Accept: application/vnd.github.raw")
@@ -53,6 +63,7 @@ jobs:
           fi
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::A commit is 40 characters long"; exit 1; }
           echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+          echo "machines=$(jq -c --arg only "$ONLY" 'map(select($only == "" or .system == $only))' <<< "$MACHINES")" >> "$GITHUB_OUTPUT"
 
   build:
     needs: plan
@@ -63,10 +74,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {name: Mac with Apple chip, runs: macos-15, system: mac-arm64, platform: aarch64-apple-darwin}
-          - {name: Mac with Intel processor, runs: macos-15-intel, system: mac-x64, platform: x86_64-apple-darwin}
-          - {name: Windows, runs: windows-2025, system: windows-x64, platform: x86_64-pc-windows-msvc}
+        include: ${{ fromJSON(needs.plan.outputs.machines) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
