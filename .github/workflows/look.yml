@@ -14,7 +14,7 @@ jobs:
         with: {name: windows-x64, path: dist, run-id: "${{ inputs.run }}", github-token: "${{ github.token }}"}
       - shell: pwsh
         run: |
-          pip install -q pillow websockets
+          pip install -q pillow uiautomation
           try { Set-DisplayResolution -Width 1600 -Height 1000 -Force } catch { "resolution stays" }
       - name: Look
         shell: python
@@ -27,7 +27,6 @@ jobs:
           import ctypes, json, os, subprocess, sys, threading, time, urllib.request
           from ctypes import wintypes
           from PIL import ImageGrab
-          from websockets.sync.client import connect
           u, k = ctypes.windll.user32, ctypes.windll.kernel32; u.SetProcessDPIAware(); os.makedirs("pictures", exist_ok=True)
           APP = os.path.join(os.environ["LOCALAPPDATA"], "Programs", "Options Scanner"); EXE = APP + r"\Options Scanner.exe"; DATA = os.path.join(os.environ["LOCALAPPDATA"], "Options Scanner")
           os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=9333"; T = time.time()
@@ -81,22 +80,22 @@ jobs:
                       if ask("/api/update")["works"]: return True
                   except Exception: pass
                   time.sleep(.2)
-          _ws, _n = None, 0
-          def js(x):
-              global _ws, _n
-              if not _ws:
-                  t = next(t for t in json.load(urllib.request.urlopen("http://127.0.0.1:9333/json")) if t["type"] == "page"); _ws = connect(t["webSocketDebuggerUrl"], max_size=None)
-              _n += 1; _ws.send(json.dumps({"id": _n, "method": "Runtime.evaluate", "params": {"expression": x, "returnByValue": True, "awaitPromise": True}}))
-              while True:
-                  m = json.loads(_ws.recv(timeout=20))
-                  if m.get("id") == _n: return m["result"].get("result", {}).get("value")
-          def until(x, s=20):
+          import uiautomation as ui
+          ui.SetGlobalSearchTimeout(6)
+          def page(): return ui.WindowControl(searchDepth=1, SubName="Options Scanner", RegexName=".*") if False else ui.ControlFromHandle(a[0])
+          def seek(words, kinds=("ButtonControl", "HyperlinkControl", "TextControl", "CheckBoxControl", "EditControl"), s=12):
               end = time.time() + s
               while time.time() < end:
-                  if js(x): return True
-                  time.sleep(.2)
-              return False
-          click = lambda words: js(f"(() => {{ const b = [...document.querySelectorAll('button, a.btn')].filter(b => b.offsetParent && b.textContent.includes({json.dumps(words)})).pop(); b?.click(); return !!b; }})()")
+                  for kind in kinds:
+                      c = getattr(page(), kind)(searchDepth=40, SubName=words)
+                      if c.Exists(0, 0): return c
+                  time.sleep(.3)
+          def click(words, kinds=("ButtonControl", "HyperlinkControl"), s=12):
+              c = seek(words, kinds, s)
+              if not c: say("     not found:", words); return False
+              try: c.GetPattern(ui.PatternId.ScrollItemPattern).ScrollIntoView(); time.sleep(.3)
+              except Exception: pass
+              front(a[0]); c.Click(simulateMove=False, waitTime=.3); return True
           def dialog(cls="#32770", s=15):
               end = time.time() + s
               while time.time() < end:
@@ -110,37 +109,41 @@ jobs:
               while time.time() < end and not any("ready" in t for t in text(w[0])): time.sleep(.5)
               shot("03-installed"); say("texts:", text(w[0])); press(w[0], "Finish"); ok("the installer ends", p.wait(30) == 0, p.returncode)
               a = find("Options Scanner", "WindowsForms", 60); ok("the app opens in its window", a, wins()); ok("its page is drawn", works()); shot("04-first-page"); r = wintypes.RECT(); u.GetWindowRect(a[0], ctypes.byref(r)); say("window at", r.left, r.top, r.right, r.bottom, "screen", u.GetSystemMetrics(0), u.GetSystemMetrics(1)); pid = a[3]
-              # ---- closed and opened again, now with my remote control
-              h = k.OpenProcess(0x101000, False, pid); t = time.time(); u.PostMessageW(a[0], 0x0010, 0, 0); r = k.WaitForSingleObject(h, 15000); c = wintypes.DWORD(); k.GetExitCodeProcess(h, ctypes.byref(c)); ok("it closes without a question", r == 0 and c.value == 0, (r, c.value, wins())); say(f"in {time.time() - t:.1f} s")
+              # ---- closed and opened again
+              ok("the first window is wholly on the screen", r.left >= 0 and r.top >= 0 and r.right <= u.GetSystemMetrics(0) and r.bottom <= u.GetSystemMetrics(1) - 40)
+              def gone(pid, act, s=15000):
+                  h = k.OpenProcess(0x101000, False, pid); act(); w = k.WaitForSingleObject(h, s); c = wintypes.DWORD(); k.GetExitCodeProcess(h, ctypes.byref(c)); return w == 0 and c.value == 0, (w, c.value, wins())
+              shut = lambda: u.PostMessageW(a[0], 0x0010, 0, 0)
+              t = time.time(); ok("it closes without a question", *gone(pid, shut)); say(f"in {time.time() - t:.1f} s")
               t = time.time(); subprocess.Popen([EXE]); a = find("Options Scanner", "WindowsForms", 60); say(f"window after {time.time() - t:.1f} s"); ok("it opens again", works()); say(f"page after {time.time() - t:.1f} s"); pid = a[3]
               # ---- the page
-              ok("the first page is there", until("document.body.innerText.includes('I understand. Start')")); click("I understand. Start"); time.sleep(1.5); shot("05-guide"); js("location.hash = '#/'"); time.sleep(1); shot("06-dashboard")
-              ask("/api/scans", "POST", {"source": "delayed"}); t = time.time(); s = None
+              ok("the first page is there", seek("I understand. Start")); click("I understand. Start"); time.sleep(1.5); shot("05-guide"); ok("the notice is accepted", ask("/api/settings")["disclaimerAck"])
+              ask("/api/settings", "PUT", {"source": "delayed"}); ask("/api/scans", "POST", {"source": "delayed"}); t = time.time(); s = None
               while time.time() - t < 100:
                   s = ask("/api/scans?limit=1"); s = (s.get("scans") or s.get("items"))[0]
                   if s["status"] != "running": break
                   time.sleep(1)
-              ok("a scan with Yahoo's prices", s["status"] == "done", s.get("error")); say("scan:", s["status"], s.get("summary") and {x: s["summary"].get(x) for x in ("tickers", "marketState", "picks", "watch")}); js("location.hash = '#/'"); time.sleep(2); shot("07-after-scan")
-              js("location.hash = '#/settings'"); time.sleep(1.2); js("[...document.querySelectorAll('.card')].find(c => c.textContent.includes('App updates')).scrollIntoView()"); shot("08-settings")
+              ok("a scan with Yahoo's prices", s["status"] == "done", s.get("error")); say("scan:", s["status"], f"{time.time() - t:.0f} s", s.get("summary") and {x: s["summary"].get(x) for x in ("tickers", "marketState", "picks", "watch")})
+              shut(); time.sleep(2.5); subprocess.Popen([EXE]); a = find("Options Scanner", "WindowsForms", 60); works(); pid = a[3]; time.sleep(1.5); shot("07-after-scan")
+              click("Settings"); time.sleep(1.2); shot("08-settings"); up = seek("Check now", ("ButtonControl",)); ok("Settings has the update check", up); click("Check now"); time.sleep(2.5); shot("08-updates")
               # ---- a second start brings the first window back
               u.ShowWindow(a[0], 6); time.sleep(1); t = time.time(); q = subprocess.Popen([EXE]); code = q.wait(30); time.sleep(1); ok("a second start ends by itself and shows the first window", code == 0 and not u.IsIconic(a[0]) and u.GetForegroundWindow() == a[0], (code, u.IsIconic(a[0]), u.GetForegroundWindow(), a[0])); say(f"after {time.time() - t:.1f} s")
               # ---- the system's dialogs
-              click("Create report"); until("document.querySelector('.report-box')?.value"); click("Save"); d = dialog(); ok("the save dialog opens", d, wins()); shot("09-save"); name = os.path.join(os.path.expanduser("~"), "Downloads"); d and press(d[0], "Save"); time.sleep(2)
-              got = [x for x in os.listdir(name) if x.startswith("options-scanner-report")] if os.path.isdir(name) else []; ok("the report is saved in Downloads", got, wins()); shot("10-saved"); js("document.querySelector('.modal .actions button:last-child')?.click()"); time.sleep(.5); key(0x1B)
-              click("Choose the folder"); time.sleep(.8); shot("11-question"); js("[...document.querySelectorAll('.modal .actions button')].pop()?.click()"); d = dialog(); ok("the folder dialog opens", d, wins()); shot("12-folder"); d and press(d[0], "Cancel"); time.sleep(1); js("document.querySelector('.modal .actions button')?.click()")
+              click("Create report"); time.sleep(1.5); shot("09-report"); click("Save") ; d = dialog(); ok("the save dialog opens", d, wins()); shot("09-save"); name = os.path.join(os.path.expanduser("~"), "Downloads"); d and press(d[0], "Save"); time.sleep(2)
+              got = [x for x in os.listdir(name) if x.startswith("options-scanner-report")] if os.path.isdir(name) else []; ok("the report is saved in Downloads", got, wins()); shot("10-saved"); front(a[0]); key(0x1B); time.sleep(.5)
+              click("Choose the folder"); time.sleep(.8); shot("11-question"); [click(x, ("ButtonControl",), 2) for x in ("Choose the folder",)]; d = dialog(); ok("the folder dialog opens", d, wins()); shot("12-folder"); d and press(d[0], "Cancel"); time.sleep(1); front(a[0]); key(0x1B); time.sleep(.5)
               # ---- mouse and keyboard
-              js("location.hash = '#/watchlist'"); time.sleep(1.2); js("document.querySelector('main input')?.focus()"); front(a[0]); b = json.loads(js("JSON.stringify((r => [r.x + r.width / 2, r.y + r.height / 2, devicePixelRatio, innerWidth])(document.querySelector('main input').getBoundingClientRect()))"))
-              pt = wintypes.POINT(0, 0); u.ClientToScreen(a[0], ctypes.byref(pt)); x, y = int(pt.x + b[0] * b[2]), int(pt.y + b[1] * b[2]); u.SetCursorPos(x, y); u.mouse_event(8, 0, 0, 0, 0); u.mouse_event(16, 0, 0, 0, 0); time.sleep(1.2); shot("13-right-click"); key(0x1B)
-              z = js("devicePixelRatio"); front(a[0]); key(0x11, 0xBB); time.sleep(.8); ok("Ctrl and plus makes it larger", js("devicePixelRatio") > z, (z, js("devicePixelRatio"))); key(0x11, 0x30); time.sleep(.5)
+              click("Watchlist"); time.sleep(1.2); e = page().EditControl(searchDepth=40); ok("the watchlist has a field", e.Exists(5)); e.Click(simulateMove=False); time.sleep(.3); subprocess.run("echo KO| clip", shell=True); key(0x11, 0x56); time.sleep(.6); say("pasted:", repr(e.GetValuePattern().Value)); e.RightClick(simulateMove=False); time.sleep(1.2); shot("13-right-click"); key(0x1B); time.sleep(.3)
+              b0 = e.BoundingRectangle; front(a[0]); key(0x11, 0xBB); time.sleep(1); b1 = e.BoundingRectangle; ok("Ctrl and plus makes it larger", b1.height() > b0.height(), (b0, b1)); key(0x11, 0x30); time.sleep(.5)
               # ---- closing
-              ask("/api/schedules", "POST", {"name": "late", "days": [0, 1, 2, 3, 4, 5, 6], "time": "23:58", "source": "delayed", "enabled": True}); u.PostMessageW(a[0], 0x0010, 0, 0); d = dialog(); ok("closing asks because of the schedule", d, wins()); shot("14-closing"); d and say("texts:", text(d[0])); d and press(d[0], "Cancel", "No"); time.sleep(1); ok("Cancel keeps the app open", ask("/api/state"))
-              for x in ask("/api/schedules"): ask(f"/api/schedules/{x['id']}", "DELETE") if isinstance(x, dict) else None
-              h = k.OpenProcess(0x101000, False, pid); u.MoveWindow(a[0], 60, 40, 900, 640, True); time.sleep(.5); u.PostMessageW(a[0], 0x0010, 0, 0); r = k.WaitForSingleObject(h, 15000); c = wintypes.DWORD(); k.GetExitCodeProcess(h, ctypes.byref(c)); ok("without a schedule it closes at once", r == 0 and c.value == 0, (r, c.value, wins())); shot("15-closed")
+              ask("/api/schedules", "POST", {"name": "late", "days": [0, 1, 2, 3, 4, 5, 6], "time": "23:58", "source": "delayed", "enabled": True}); shut(); d = dialog(); ok("closing asks because of the schedule", d, wins()); shot("14-closing"); d and say("texts:", text(d[0])); d and press(d[0], "Cancel", "No"); time.sleep(1); ok("Cancel keeps the app open", ask("/api/state"))
+              l = ask("/api/schedules"); l = l if isinstance(l, list) else next(iter(v for v in l.values() if isinstance(v, list)), []); [ask(f"/api/schedules/{x['id']}", "DELETE") for x in l]
+              u.MoveWindow(a[0], 60, 40, 900, 640, True); time.sleep(.5); ok("without a schedule it closes at once", *gone(pid, shut)); shot("15-closed")
               left = subprocess.run(["tasklist"], capture_output=True, text=True).stdout; ok("nothing of it keeps running", "Options Scanner" not in left)
-              _ws = None; t = time.time(); subprocess.Popen([EXE]); a = find("Options Scanner", "WindowsForms", 60); say(f"window after {time.time() - t:.1f} s"); ok("it opens again", works()); say(f"page after {time.time() - t:.1f} s"); r = wintypes.RECT(); u.GetWindowRect(a[0], ctypes.byref(r)); ok("where it was", (r.left, r.top, r.right - r.left, r.bottom - r.top) == (60, 40, 900, 640), (r.left, r.top, r.right - r.left, r.bottom - r.top)); shot("16-again")
+              subprocess.Popen([EXE]); a = find("Options Scanner", "WindowsForms", 60); works(); r = wintypes.RECT(); u.GetWindowRect(a[0], ctypes.byref(r)); ok("it opens where it was", (r.left, r.top, r.right - r.left, r.bottom - r.top) == (60, 40, 900, 640), (r.left, r.top, r.right - r.left, r.bottom - r.top)); shot("16-again")
               # ---- removing it, while it is open first
-              p = subprocess.Popen([APP + r"\unins000.exe"]); time.sleep(3); shot("17-remove-open"); say("windows:", wins()); d = dialog(); d and say("texts:", text(d[0])); u.PostMessageW(a[0], 0x0010, 0, 0); time.sleep(3); d = dialog(); d and press(d[0], "OK"); time.sleep(2); shot("18-remove"); d = dialog(); d and say("texts:", text(d[0]))
-              d and press(d[0], "Yes"); time.sleep(5); shot("19-remove-data"); d = dialog(); d and say("texts:", text(d[0])); d and press(d[0], "No"); time.sleep(3); shot("20-removed"); d = dialog(); d and say("texts:", text(d[0])); d and press(d[0], "OK"); time.sleep(3)
+              p = subprocess.Popen([APP + r"\unins000.exe"]); time.sleep(3); shot("17-remove-open"); d = dialog(); d and say("texts:", text(d[0])); shut(); time.sleep(3); d = dialog(s=3); d and press(d[0], "OK", "Yes"); time.sleep(2.5); shot("18-remove"); d = dialog(s=3); d and say("texts:", text(d[0]))
+              d and press(d[0], "Yes"); time.sleep(5); shot("19-remove-data"); d = dialog(s=3); d and say("texts:", text(d[0])); d and press(d[0], "No"); time.sleep(3); shot("20-removed"); d = dialog(s=3); d and say("texts:", text(d[0])); d and press(d[0], "OK"); time.sleep(3)
               ok("the program is gone, the data is not", not os.path.exists(EXE) and os.path.exists(DATA + r"\app.db"), (os.path.exists(EXE), os.path.exists(DATA)))
           except BaseException as e:
               import traceback; traceback.print_exc(); shot("99-error"); say(wins())
