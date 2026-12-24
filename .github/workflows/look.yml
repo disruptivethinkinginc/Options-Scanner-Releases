@@ -93,9 +93,10 @@ jobs:
           def click(words, kinds=("ButtonControl", "HyperlinkControl"), s=12):
               c = seek(words, kinds, s)
               if not c: say("     not found:", words); return False
-              try: c.GetPattern(ui.PatternId.ScrollItemPattern).ScrollIntoView(); time.sleep(.3)
+              front(a[0])
+              try: c.SetFocus(); time.sleep(.3)                 # the page scrolls to it
               except Exception: pass
-              front(a[0]); c.Click(simulateMove=False, waitTime=.3); return True
+              c.GetPattern(ui.PatternId.InvokePattern).Invoke(); time.sleep(.5); return True
           def dialog(cls="#32770", s=15):
               end = time.time() + s
               while time.time() < end:
@@ -123,7 +124,7 @@ jobs:
                   s = ask("/api/scans?limit=1"); s = (s.get("scans") or s.get("items"))[0]
                   if s["status"] != "running": break
                   time.sleep(1)
-              ok("a scan with Yahoo's prices", s["status"] == "done", s.get("error")); say("scan:", s["status"], f"{time.time() - t:.0f} s", s.get("summary") and {x: s["summary"].get(x) for x in ("tickers", "marketState", "picks", "watch")})
+              ok("a scan with Yahoo's prices", s["status"] == "done", s.get("error")); full = ask("/api/scans/latest")["result"]; ok("the first scan has both indexes", [x["sym"] for x in full["index"]] == ["SPY", "QQQ"], ([x["sym"] for x in full["index"]], full["notes"])); say("scan:", s["status"], f"{time.time() - t:.0f} s", s.get("summary") and {x: s["summary"].get(x) for x in ("tickers", "marketState", "picks", "watch")})
               shut(); time.sleep(2.5); subprocess.Popen([EXE]); a = find("Options Scanner", "WindowsForms", 60); works(); pid = a[3]; time.sleep(1.5); shot("07-after-scan")
               click("Settings"); time.sleep(1.2); shot("08-settings"); up = seek("Check now", ("ButtonControl",)); ok("Settings has the update check", up); click("Check now"); time.sleep(2.5); shot("08-updates")
               # ---- a second start brings the first window back

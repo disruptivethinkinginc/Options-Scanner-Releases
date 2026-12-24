@@ -58,11 +58,15 @@ jobs:
           say("words:", until("CoreServicesUIAgent", "Done")); shot("first-try"); say("Done:", osa('tell application "System Events" to tell process "CoreServicesUIAgent" to click button "Done" of window 1')); time.sleep(2)
           sh("open", "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"); time.sleep(9); shot("settings"); click(1237, 665); say("words:", until("CoreServicesUIAgent", "Open Anyway", 40)); shot("asked-again")
           say("Open Anyway:", osa('tell application "System Events" to tell process "CoreServicesUIAgent" to click button "Open Anyway" of window 1')); time.sleep(6); shot("password"); say("processes:", osa('tell application "System Events" to get name of every process'))
-          for p in ("SecurityAgent", "coreautha", "LocalAuthenticationRemoteService", "CoreServicesUIAgent"): say(p, osa(f'tell application "System Events" to tell process "{p}" to get entire contents of window 1')[:900])
-          say("type:", osa("""tell application "System Events" to tell process "SecurityAgent"
-            set value of text field 1 of window 1 to "look"
-            set value of text field 2 of window 1 to "look-1234"
-          end tell""")); time.sleep(1); shot("typed"); osa('tell application "System Events" to key code 36'); time.sleep(25); shot("open")
+          say("type:", osa("""tell application "System Events" to tell process "coreautha"
+            set focused of text field 1 of window 1 to true
+            keystroke "a" using command down
+            keystroke "look"
+            set focused of text field 2 of window 1 to true
+            keystroke "look-1234"
+            delay 1
+            click button "OK" of window 1
+          end tell""")); time.sleep(1); shot("typed"); time.sleep(30); shot("open")
           say("running:", sh("pgrep", "-fl", "Options Scanner")); say("mark:", sh("xattr", "-p", "com.apple.quarantine", app)); say("app windows:", words("Options Scanner")); say(sh("ls", os.path.expanduser("~/Library/Application Support/Options Scanner")))
           import json, urllib.request
           try:
