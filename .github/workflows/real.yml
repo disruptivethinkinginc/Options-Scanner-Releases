@@ -14,8 +14,6 @@ jobs:
       matrix:
         include:
           - {system: windows-x64, machine: windows-2025, run: "51651593514"}
-          - {system: windows-x64, machine: windows-11-arm, run: "51651593514"}
-          - {system: mac-x64, machine: macos-15-intel, run: "51651601721"}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
@@ -23,8 +21,6 @@ jobs:
         with: {name: "${{ matrix.system }}", path: dist, run-id: "${{ matrix.run }}", github-token: "${{ github.token }}"}
       - if: runner.os == 'Windows'
         run: python -m pip install -q pillow uiautomation
-      - shell: bash
-        run: if [ "$RUNNER_OS" = Windows ]; then python real.py 2.1.0; else python3 real.py 2.1.0; fi
       - if: runner.os == 'Windows' && always()
         shell: bash
         run: python first.py

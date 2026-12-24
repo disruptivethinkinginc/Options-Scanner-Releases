@@ -38,9 +38,10 @@ def press(words):
     for w in new():
         for c, d in ui.WalkControl(w, maxDepth=14):
             if c.Name.strip().lower().startswith(words.lower()) and c.ControlTypeName in ("HyperlinkControl", "ButtonControl", "TextControl"):
+                kind = c.ControlTypeName
                 try: c.GetPattern(ui.PatternId.InvokePattern).Invoke()
                 except Exception: c.Click(simulateMove=False)
-                return c.ControlTypeName
+                return kind
 say("More info:", press("More info")); time.sleep(2); shot("2"); [say("  reads:", names(w)) for w in new()]
 say("Run anyway:", press("Run anyway")); time.sleep(6); shot("3"); say("windows:", [(w.Name, w.ClassName) for w in new()]); [say("  reads:", names(w)) for w in new()]
 say("Cancel:", press("Cancel")); time.sleep(2); shot("4"); os._exit(0)
