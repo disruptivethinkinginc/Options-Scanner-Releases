@@ -35,6 +35,9 @@ Your computer asks for your permission once, because the app does not come from 
 ### On Windows
 
 1. Open the file you downloaded. If Windows says that it protected your PC, click **More info**, then **Run anyway**.
+
+   <img src="pictures/run-anyway.png" width="720" alt="Two pictures of the blue window with the title Windows protected your PC. In the first, the words More info are marked; in the second, the button Run anyway.">
+
 2. Click **Install**, then **Finish**. The app opens, and it is on your desktop and in the Start menu.
 
 The first page of the app then leads you to your first scan. That works without any account.

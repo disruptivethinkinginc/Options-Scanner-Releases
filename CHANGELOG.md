@@ -2,6 +2,9 @@
 
 The newest version comes first. The app shows these lines to people before they update, so they are written for them.
 
+## 2.1.1 (2026-12-24)
+- The app looks for a new version soon after your computer wakes up. Hours asleep did not count before, so the notice could come late.
+
 ## 2.1.0 (2026-12-24)
 - Options Scanner is now an app that you install, with a window of its own, on Mac and Windows.
 - It tells you when there is a new version. One button installs it and opens the app again, with your settings, keys and scans in place.
