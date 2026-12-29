@@ -2,6 +2,17 @@
 
 The newest version comes first. The app shows these lines to people before they update, so they are written for them.
 
+## 2.3.0 (2026-12-29)
+- A setup no longer has to be able to double your money. Until now a contract was shown only if the stock could reach the price where the option doubles within 1.75 normal moves. Only contracts with less than about three weeks left can do that, which is why you saw short-dated options whatever your days-out setting was.
+- Contracts now reach out to the number of days in your settings (31 unless you changed it). A card lists up to 4 of them as contract pick 1, 2, 3 and 4. Pick 1 loses the smallest share of its price if the stock stands still.
+- A table on each card shows what every contract pick would gain or lose by the exit day if the stock is back at its level, has not moved, makes a normal move, reaches an earlier high or low, or reaches the pattern's target. These are estimates, not forecasts. There is no fixed profit target any more: you choose yours.
+- Expect more picks and higher scores. A contract with more days left loses less while you wait, and that earns points. In our test such contracts did about as well on average as the short ones, with smaller swings both ways.
+- New setups: the bull flag and the bear flag, a short pause after a sharp move. They count like every other level, with the trend and on heavy volume. In our test they did about as well as 20-day breaks, and 4 in 5 were a 20-day break on the same day. Flags against the trend did no better than an ordinary day.
+- A level that lies beyond both averages is now watched also when the trend is mixed.
+- Watch cards say in plain numbers what is still missing: the price against the level, the volume against what it takes, and how the gap compares with a normal day's move. This replaces the bar that said "A normal day away".
+- Cards are easier to read. The plan is a short list. The trend on each chart is written out, where the marks used to look like menus. Claude's review and the news are rows that open, with the verdict on the row. "Why this setup?" stands near the top.
+- Options that expire today (0DTE) keep their own limit and target. Their test used both, and it has not been run again.
+
 ## 2.2.0 (2026-12-24)
 - A scan in the first hour of trading now finds today's breaks. Until now nothing from the same day could show before 10:30 AM ET, because a break had to wait for a finished 1-hour bar.
 - From 9:35 a finished 5-minute bar can confirm a break, if the stock trades at least 3 times its normal volume. From 9:45 it is a 15-minute bar on 2 times. From 10:30 on the rules are the same as before.

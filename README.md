@@ -6,7 +6,7 @@ Checks your watchlist against a fixed set of chart and option rules and shows th
 
 *After a real scan on December 24, 2026: no pick, two setups on watch.*
 
-> These are trade setups, not recommendations or financial advice. No rule in this app has been shown to earn money reliably with short-dated options. Most picks do not double, and an option can lose everything you paid.
+> These are trade setups, not recommendations or financial advice. No rule in this app has been shown to earn money reliably with short-dated options. Most picks do not make money, and an option can lose everything you paid.
 
 ## Download
 
@@ -60,7 +60,7 @@ Open **Setup** and choose a broker. The guide shows one small step at a time and
 
 ## What it looks for
 
-- **Picks:** a stock or fund that breaks out of its price range of the last 20 trading days, or out of a triangle, double top or double bottom, in the direction of its daily trend, on at least 1.5 times its normal volume. In the first hour after the open, when breaks are less certain, it asks for 2 to 3 times the normal volume. The option contract also has to pass limits on price gap, delta, time left and the size of the move it needs.
+- **Picks:** a stock or fund that breaks out of its price range of the last 20 trading days, or out of a triangle, double top, double bottom or flag, in the direction of its daily trend, on at least 1.5 times its normal volume. In the first hour after the open, when breaks are less certain, it asks for 2 to 3 times the normal volume. The option contract also has to pass limits on price gap, delta and time left. Each pick lists up to 4 contracts, out to the number of days in your settings, and shows what each would gain or lose at different prices of the stock.
 - **Watching:** breaks that still miss something, and short dips in a long up-trend.
 - **Expiring today (0DTE):** options that expire the same day, only with live prices, between 10:00 AM and 1:30 PM Eastern. They are kept apart from the picks and carry a warning, because people who buy these options lose money on average. You can switch them off.
 
