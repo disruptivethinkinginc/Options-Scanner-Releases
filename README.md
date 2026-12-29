@@ -68,9 +68,9 @@ A scan shows up to 5 picks and watched setups together, and up to 5 same-day set
 
 ## Claude's review (optional)
 
-With your own Anthropic API key, Claude does a second check after each scan you start. It searches the web for recent news and dated events, explains in plain words why each symbol came up, and warns you if earnings fall inside the planned hold. It never changes a score, a pick or a contract, and everything else works without it.
+With your own Anthropic API key, Claude does a second check when you ask for it: press **Check the news** on a setup, or **Review all** above the picks. It searches the web for recent news and dated events, explains in plain words why each symbol came up, and warns you if earnings fall inside the planned hold. It never changes a score, a pick or a contract, and everything else works without it.
 
-The API is paid for separately from the Claude app. Expect roughly $0.50 to $1.50 for each review with the standard model, and less with the cheaper ones or when the same setups come up again. The app shows an estimate after every review.
+The API is paid for separately from the Claude app. Expect roughly $0.50 to $1.50 for a review of all setups of a scan with the standard model, and less for a single setup, with the cheaper models, or when the same setups come up again. The app shows an estimate after every review.
 
 ## What is sent where
 
@@ -80,7 +80,7 @@ The API is paid for separately from the Claude app. Expect roughly $0.50 to $1.5
 | Yahoo Finance | The tickers on your watchlist. |
 | SEC, Nasdaq Trader, Federal Reserve, Bureau of Economic Analysis, Census Bureau | Requests for official news, under a generic program name. The SEC is asked about the companies a scan shows. |
 | GitHub | A request for this page's list of versions. Nothing about you or your computer. |
-| Anthropic, only if you add a key | The tickers on your watchlist, what the scan found, the official news, and what Claude itself found in the last 4 hours. |
+| Anthropic, only if you add a key and ask for a review | What the scan found about the setup, the official news, and what Claude itself found in the last 4 hours. A review of all setups also sends the tickers on your watchlist. |
 
 Your settings, keys and scans stay on your computer: on a Mac in `Library/Application Support/Options Scanner` in your home folder, on Windows in `%LOCALAPPDATA%\Options Scanner`. The keys are encrypted on Windows but not on a Mac, so do not share that folder.
 

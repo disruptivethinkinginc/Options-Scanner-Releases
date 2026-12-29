@@ -2,6 +2,13 @@
 
 The newest version comes first. The app shows these lines to people before they update, so they are written for them.
 
+## 2.4.0 (2026-12-29)
+- Claude's review now runs when you press a button. Each card has **Check the news**, which reviews that one setup. Above the picks, **Review all** covers every setup that has no review yet.
+- A scan is no longer reviewed by itself. If you want that back, choose it in Setup under "When to review". If you had chosen a setting there yourself, it stays as it was.
+- One setup takes up to 5 web searches, where a review of three or more setups takes up to 12. It sends Anthropic only what the scan found about that setup, not your watchlist. The market's news and "Also in the news on your watchlist" come with Review all.
+- You can press several cards one after the other. What you press while Claude is busy waits in line and goes out together.
+- If a review fails or you stop it, what Claude found before stays on the cards. The foot of the page shows what all reviews of a scan cost together.
+
 ## 2.3.0 (2026-12-29)
 - A setup no longer has to be able to double your money. Until now a contract was shown only if the stock could reach the price where the option doubles within 1.75 normal moves. Only contracts with less than about three weeks left can do that, which is why you saw short-dated options whatever your days-out setting was.
 - Contracts now reach out to the number of days in your settings (31 unless you changed it). A card lists up to 4 of them as contract pick 1, 2, 3 and 4. Pick 1 loses the smallest share of its price if the stock stands still.
