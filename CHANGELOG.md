@@ -2,6 +2,15 @@
 
 The newest version comes first. The app shows these lines to people before they update, so they are written for them.
 
+## 2.5.0 (2026-12-29)
+- New page: **Check a contract**. Name any option (ticker, call or put, expiration, strike) and the app checks it against the rules. The ticker does not have to be on your watchlist.
+- You see every check it passes or misses, with what the app found and what the rules need. For each miss it says whether time or the stock's price can still change it, whether it takes another contract, or whether it comes from one of your settings.
+- It shows what the stock has to do for the contract to make money: the break-even on the last day, what it takes if you sell earlier, what a day of waiting costs, and a table of gains and losses at different prices and days. These are estimates, not forecasts.
+- It lists what is good and bad about the contract, the strikes around it, and the contracts the rules would choose at today's prices. The app gives no advice and recommends no trade.
+- This works without Claude. If you have added an Anthropic key, a switch on the form adds Claude's research for that contract: news and dated events up to the expiration, with up to 5 web searches. It costs money on your key. You can also ask for it afterwards.
+- Every pick and watch card has a new row, **Another contract in mind?**, that opens the page with that ticker filled in.
+- Checks use live prices from your broker when it is connected, otherwise delayed prices from Yahoo. Outside market hours bid and ask are often far apart, so the checks on trading can miss then and pass during the day. The app keeps your last 60 checks.
+
 ## 2.4.0 (2026-12-29)
 - Claude's review now runs when you press a button. Each card has **Check the news**, which reviews that one setup. Above the picks, **Review all** covers every setup that has no review yet.
 - A scan is no longer reviewed by itself. If you want that back, choose it in Setup under "When to review". If you had chosen a setting there yourself, it stays as it was.

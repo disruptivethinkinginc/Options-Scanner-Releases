@@ -66,9 +66,21 @@ Open **Setup** and choose a broker. The guide shows one small step at a time and
 
 A scan shows up to 5 picks and watched setups together, and up to 5 same-day setups. Many scans have no pick. That is a normal result. The **Rules** page in the app lists every rule, who documents it and what testing found.
 
+## Check a contract you have in mind
+
+On the page **Check a contract** you name any option: ticker, call or put, expiration and strike. The ticker does not have to be on your watchlist. The app answers in a few seconds:
+
+- every rule check it passes or misses, with what the app found and what the rules need
+- what would have to change for the rules to pick it, and what only another contract or one of your settings can change
+- what the stock has to do for the contract to make money, with a table of gains and losses at different prices and days
+- what is good and bad about the contract and the strikes around it
+- which contracts the rules would choose at today's prices
+
+It gives no advice and recommends no trade. This works without Claude.
+
 ## Claude's review (optional)
 
-With your own Anthropic API key, Claude does a second check when you ask for it: press **Check the news** on a setup, or **Review all** above the picks. It searches the web for recent news and dated events, explains in plain words why each symbol came up, and warns you if earnings fall inside the planned hold. It never changes a score, a pick or a contract, and everything else works without it.
+With your own Anthropic API key, Claude does a second check when you ask for it: press **Check the news** on a setup, or **Review all** above the picks. It searches the web for recent news and dated events, explains in plain words why each symbol came up, and warns you if earnings fall inside the planned hold. On the page **Check a contract** it can also research the one contract you name, up to its expiration. It never changes a score, a pick or a contract, and everything else works without it.
 
 The API is paid for separately from the Claude app. Expect roughly $0.50 to $1.50 for a review of all setups of a scan with the standard model, and less for a single setup, with the cheaper models, or when the same setups come up again. The app shows an estimate after every review.
 
